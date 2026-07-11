@@ -1,2 +1,6 @@
 # input_suspend label
 allow init sysfs_battery_supply:file rw_file_perms;
+
+# vendor.prop seeds this at boot; CameraDeviceImpl uses it to avoid broken
+# unconfigure flows on Xiaomi Camera.
+set_prop(vendor_init, vendor_camera_sensor_prop)

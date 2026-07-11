@@ -1,0 +1,381 @@
+recovery_only(`
+  # Lisa copies the FBE service stack into the recovery ramdisk. Recovery
+  # rootfs does not preserve normal xattrs, so init must be able to launch
+  # these explicitly seclabelled services from rootfs during early decrypt
+  # bring-up.
+  domain_trans(init, rootfs, logd)
+  domain_trans(init, rootfs, servicemanager)
+  domain_trans(init, rootfs, vndservicemanager)
+  domain_trans(init, rootfs, hwservicemanager)
+  domain_trans(init, rootfs, keystore)
+  domain_trans(init, rootfs, tee)
+  domain_trans(init, rootfs, vendor_hal_gatekeeper_qti)
+  domain_trans(init, rootfs, vendor_hal_keymaster_qti)
+  domain_trans(init, rootfs, vendor_hal_qteeconnector_qti)
+
+  # OrangeFox/TWRP still runs the UI and decrypt orchestration in the recovery
+  # domain, but Android 16 FBEv2 asks keystore2/keymaster over Binder/HwBinder.
+  use_keystore(recovery)
+  typeattribute recovery halclientdomain;
+  typeattribute recovery hal_keymaster_client;
+  typeattribute recovery hal_gatekeeper_client;
+  set_prop(recovery, recovery_orangefox_prop)
+  set_prop(recovery, vold_prop)
+  set_prop(recovery, vold_status_prop)
+  get_prop(recovery, vold_config_prop)
+  get_prop(shell, recovery_orangefox_prop)
+
+  # Recovery hosts the FBEv2 metadata/CE unlock path directly instead of
+  # talking to a normal vold process. Keep these rules in vendor recovery
+  # policy so they actually land in vendor_boot for signed user recovery.
+  allow recovery self:capability {
+    chown
+    dac_override
+    dac_read_search
+    fowner
+    fsetid
+    kill
+    setgid
+    setuid
+    sys_admin
+    sys_nice
+    sys_time
+  };
+  binder_call(keystore, recovery)
+  binder_call(recovery, keystore)
+  allow recovery vold_key:keystore2_key {
+    convert_storage_key_to_ephemeral
+    delete
+    get_info
+    manage_blob
+    rebind
+    req_forced_op
+    update
+    use
+  };
+  allow recovery locksettings_key:keystore2_key {
+    convert_storage_key_to_ephemeral
+    delete
+    get_info
+    manage_blob
+    rebind
+    req_forced_op
+    update
+    use
+  };
+  allow recovery system_data_root_file:dir { getattr ioctl mounton open read search };
+  allowxperm recovery system_data_root_file:dir ioctl {
+    FS_IOC_ADD_ENCRYPTION_KEY
+    FS_IOC_REMOVE_ENCRYPTION_KEY
+    FS_IOC_GET_ENCRYPTION_KEY_STATUS
+    FS_IOC_GET_ENCRYPTION_POLICY
+    FS_IOC_GET_ENCRYPTION_POLICY_EX
+  };
+
+  allow recovery system_data_file:dir { getattr open read search };
+  allow recovery system_data_file:file { getattr open read };
+  allow recovery system_data_file:lnk_file { getattr open read };
+  allow recovery unencrypted_data_file:dir { getattr open read search };
+  allow recovery unencrypted_data_file:file { getattr open read };
+  allow recovery unencrypted_data_file:lnk_file { getattr open read };
+  allow recovery vold_data_file:dir { getattr ioctl open read search };
+  allow recovery vold_data_file:file { getattr open read };
+  allow recovery vold_data_file:lnk_file { getattr open read };
+  allow recovery proc:file r_file_perms;
+  allow recovery block_device:blk_file { getattr ioctl open read };
+  allow recovery dm_device:blk_file { getattr ioctl open read };
+  allow recovery userdata_block_device:blk_file { getattr ioctl open read };
+  allow recovery super_block_device:blk_file { getattr ioctl open read };
+  allow recovery metadata_block_device:blk_file { getattr ioctl open read };
+  allow recovery vendor_persist_block_device:blk_file { getattr ioctl open read };
+  allow recovery {
+    boot_block_device
+    misc_block_device
+    vendor_custom_ab_block_device
+    vendor_modem_block_device
+    vendor_modem_efs_partition_device
+  }:blk_file { getattr ioctl open read };
+  # BLKGETSIZE/BLKGETSIZE64/BLKSSZGET plus the CDROM_GET_CAPABILITY probe.
+  allowxperm recovery block_device:blk_file ioctl { 0x1260 0x1268 0x80081272 0x5331 };
+  allowxperm recovery dm_device:blk_file ioctl { 0x1260 0x1268 0x80081272 0x5331 };
+  allowxperm recovery userdata_block_device:blk_file ioctl { 0x1260 0x1268 0x80081272 0x5331 };
+  allowxperm recovery super_block_device:blk_file ioctl { 0x1260 0x1268 0x80081272 0x5331 };
+  allowxperm recovery metadata_block_device:blk_file ioctl { 0x1260 0x1268 0x80081272 0x5331 };
+  allowxperm recovery vendor_persist_block_device:blk_file ioctl { 0x1260 0x1268 0x80081272 0x5331 };
+  allowxperm recovery {
+    boot_block_device
+    misc_block_device
+    vendor_custom_ab_block_device
+    vendor_modem_block_device
+    vendor_modem_efs_partition_device
+  }:blk_file ioctl { 0x1260 0x1268 0x80081272 0x5331 };
+  allow recovery loop_control_device:chr_file rw_file_perms;
+  allowxperm recovery loop_control_device:chr_file ioctl { 0x4c82 };
+  allow recovery loop_device:blk_file rw_file_perms;
+  allow recovery system_userdir_file:dir { getattr open read search };
+  allow recovery system_userdir_file:file { getattr open read };
+  allow recovery system_userdir_file:lnk_file { getattr open read };
+  allow recovery media_userdir_file:dir { getattr ioctl open read search };
+  allow recovery rootfs:lnk_file create_file_perms;
+  allow recovery block_device:lnk_file create_file_perms;
+  allow recovery media_rw_data_file:dir create_dir_perms;
+  allow recovery media_rw_data_file:notdevfile_class_set create_file_perms;
+  allow recovery media_rw_data_file:{ dir file lnk_file } { relabelfrom relabelto };
+  # Signed user recovery still needs to traverse and copy decrypted /data for
+  # backups. Writes stay scoped to rescue/backup surfaces below.
+  allow recovery data_file_type:dir r_dir_perms;
+  allow recovery data_file_type:{ file lnk_file } r_file_perms;
+  allow recovery data_file_type:{ fifo_file sock_file } getattr;
+  allow recovery cache_file:dir r_dir_perms;
+  allow recovery cache_file:{ file lnk_file } r_file_perms;
+  allow recovery cache_file:{ fifo_file sock_file } getattr;
+  allow recovery mnt_vendor_file:dir r_dir_perms;
+  allow recovery vendor_persist_type:dir r_dir_perms;
+  allow recovery vendor_persist_type:{ file lnk_file } r_file_perms;
+  allow recovery vendor_persist_type:{ fifo_file sock_file } getattr;
+
+  # Rescue/recovery mode must be able to write backups to internal storage and
+  # repair root/FBE state under /data/adb and /data/misc on signed user builds.
+  allow recovery {
+    system_data_file
+    unencrypted_data_file
+    vold_data_file
+  }:dir create_dir_perms;
+  allow recovery {
+    system_data_file
+    unencrypted_data_file
+    vold_data_file
+  }:notdevfile_class_set create_file_perms;
+  allow recovery adb_data_file:dir create_dir_perms;
+  allow recovery adb_data_file:notdevfile_class_set create_file_perms;
+  allow recovery {
+    system_file
+    system_lib_file
+  }:dir create_dir_perms;
+  allow recovery {
+    system_file
+    system_lib_file
+  }:file create_file_perms;
+  allow recovery {
+    system_file
+    system_lib_file
+  }:lnk_file create_file_perms;
+  allow recovery tmpfs:dir create_dir_perms;
+  allow recovery tmpfs:notdevfile_class_set create_file_perms;
+
+  # Signed user recovery still needs to enumerate /data/vendor while computing
+  # partition details/backups, plus read-only traversal of /persist-backed data
+  # when backups include those partitions. Keep this read-only.
+  allow recovery {
+    vendor_data_file
+    vendor_userdir_file
+    vendor_audio_data_file
+    vendor_bt_data_file
+    vendor_camera_data_file
+    vendor_cnd_data_file
+    vendor_data_tzstorage_file
+    vendor_display_vendor_data_file
+    vendor_imsd_data_file
+    vendor_ipa_vendor_data_file
+    vendor_location_data_file
+    vendor_mbn_data_file
+    vendor_media_data_file
+    vendor_mediadrm_vendor_data_file
+    vendor_mpctl_data_file
+    vendor_netmgr_data_file
+    vendor_pddump_data_file
+    vendor_port_bridge_data_file
+    vendor_qmipriod_data_file
+    vendor_qti_data_file
+    vendor_qwes_data_file
+    vendor_radio_data_file
+    vendor_radio_vendor_data_file
+    vendor_secure_element_vendor_data_file
+    vendor_sensors_vendor_data_file
+    vendor_time_data_file
+    vendor_tombstone_data_file
+    vendor_vpp_data_file
+    vendor_wifi_vendor_data_file
+    vendor_wifi_vendor_wpa_socket
+    hostapd_data_file
+    wpa_data_file
+    vendor_hal_neuralnetworks_data_file
+    fingerprint_vendor_data_file
+    thermal_data_file
+    vendor_nfc_vendor_data_file
+  }:dir { getattr open read search };
+  allow recovery {
+    vendor_data_file
+    vendor_userdir_file
+    vendor_audio_data_file
+    vendor_bt_data_file
+    vendor_camera_data_file
+    vendor_cnd_data_file
+    vendor_data_tzstorage_file
+    vendor_display_vendor_data_file
+    vendor_imsd_data_file
+    vendor_ipa_vendor_data_file
+    vendor_location_data_file
+    vendor_mbn_data_file
+    vendor_media_data_file
+    vendor_mediadrm_vendor_data_file
+    vendor_mpctl_data_file
+    vendor_netmgr_data_file
+    vendor_pddump_data_file
+    vendor_port_bridge_data_file
+    vendor_qmipriod_data_file
+    vendor_qti_data_file
+    vendor_qwes_data_file
+    vendor_radio_data_file
+    vendor_radio_vendor_data_file
+    vendor_secure_element_vendor_data_file
+    vendor_sensors_vendor_data_file
+    vendor_time_data_file
+    vendor_tombstone_data_file
+    vendor_vpp_data_file
+    vendor_wifi_vendor_data_file
+    vendor_wifi_vendor_wpa_socket
+    hostapd_data_file
+    wpa_data_file
+    vendor_hal_neuralnetworks_data_file
+    fingerprint_vendor_data_file
+    thermal_data_file
+    vendor_nfc_vendor_data_file
+  }:file { getattr open read };
+  allow recovery {
+    vendor_data_file
+    vendor_userdir_file
+    vendor_audio_data_file
+    vendor_bt_data_file
+    vendor_camera_data_file
+    vendor_cnd_data_file
+    vendor_data_tzstorage_file
+    vendor_display_vendor_data_file
+    vendor_imsd_data_file
+    vendor_ipa_vendor_data_file
+    vendor_location_data_file
+    vendor_mbn_data_file
+    vendor_media_data_file
+    vendor_mediadrm_vendor_data_file
+    vendor_mpctl_data_file
+    vendor_netmgr_data_file
+    vendor_pddump_data_file
+    vendor_port_bridge_data_file
+    vendor_qmipriod_data_file
+    vendor_qti_data_file
+    vendor_qwes_data_file
+    vendor_radio_data_file
+    vendor_radio_vendor_data_file
+    vendor_secure_element_vendor_data_file
+    vendor_sensors_vendor_data_file
+    vendor_time_data_file
+    vendor_tombstone_data_file
+    vendor_vpp_data_file
+    vendor_wifi_vendor_data_file
+    vendor_wifi_vendor_wpa_socket
+    hostapd_data_file
+    wpa_data_file
+    vendor_hal_neuralnetworks_data_file
+    fingerprint_vendor_data_file
+    thermal_data_file
+    vendor_nfc_vendor_data_file
+  }:lnk_file { getattr read };
+  allow recovery kmsg_device:chr_file r_file_perms;
+
+  # Scoped setcon() into vold/keystore still keeps the already-open recovery log
+  # and socket fds. Userdebug tolerated those; signed user recovery needs the
+  # explicit recovery-only allows.
+  allow vold recovery:fd use;
+  allow vold recovery:binder impersonate;
+  allow vold recovery:unix_dgram_socket { connect write };
+  allow vold recovery:unix_stream_socket rw_socket_perms;
+  allow vold rootfs:dir r_dir_perms;
+  allow vold rootfs:file { r_file_perms execute execute_no_trans map };
+  allow vold rootfs:lnk_file r_file_perms;
+  allow vold tmpfs:file { append getattr open read write };
+  allow keystore self:capability { setgid setuid };
+  allow keystore recovery:fd use;
+  allow keystore tmpfs:file { append getattr open read write };
+  set_prop(recovery, ctl_start_prop)
+  set_prop(recovery, ctl_stop_prop)
+  set_prop(recovery, ctl_adbd_prop)
+  set_prop(recovery, system_prop)
+  get_prop(recovery, test_harness_prop)
+
+  # OrangeFox links the metadata decrypt helper from system/vold directly into
+  # recovery. On signed user builds, let recovery read/create the same
+  # /metadata/vold/metadata_encryption key tree that vold owns on Android.
+  allow recovery metadata_file:dir create_dir_perms;
+  allow recovery metadata_file:notdevfile_class_set create_file_perms;
+  allow recovery vold_metadata_file:dir create_dir_perms;
+  allow recovery vold_metadata_file:file create_file_perms;
+
+  # Vendor crypto HALs log while registering with hwservicemanager. With logd
+  # back in its real domain, allow the standard log socket path in recovery too.
+  write_logd(vendor_hal_keymaster_qti)
+  write_logd(vendor_hal_gatekeeper_qti)
+  write_logd(vendor_hal_qteeconnector_qti)
+  write_logd(tee)
+
+  # The recovery ramdisk is rootfs-labelled, including copied VINTF manifests
+  # and vendor crypto libraries. Once these services run in their real domains,
+  # they need explicit read/map access to those ramdisk files.
+  allow hwservicemanager rootfs:dir r_dir_perms;
+  allow hwservicemanager rootfs:file r_file_perms;
+  allow hwservicemanager rootfs:lnk_file r_file_perms;
+
+  allow keystore rootfs:dir r_dir_perms;
+  allow keystore rootfs:file { r_file_perms execute execute_no_trans map };
+  allow keystore rootfs:lnk_file r_file_perms;
+
+  allow vendor_hal_keymaster_qti rootfs:dir r_dir_perms;
+  allow vendor_hal_keymaster_qti rootfs:file { r_file_perms execute map };
+  allow vendor_hal_keymaster_qti rootfs:lnk_file r_file_perms;
+
+  allow vendor_hal_gatekeeper_qti rootfs:dir r_dir_perms;
+  allow vendor_hal_gatekeeper_qti rootfs:file { r_file_perms execute map };
+  allow vendor_hal_gatekeeper_qti rootfs:lnk_file r_file_perms;
+
+  allow vendor_hal_qteeconnector_qti rootfs:dir r_dir_perms;
+  allow vendor_hal_qteeconnector_qti rootfs:file { r_file_perms execute map };
+  allow vendor_hal_qteeconnector_qti rootfs:lnk_file r_file_perms;
+
+  allow tee rootfs:dir r_dir_perms;
+  allow tee rootfs:file { r_file_perms execute map };
+  allow tee rootfs:lnk_file r_file_perms;
+
+  allow logd rootfs:dir r_dir_perms;
+  allow logd rootfs:file r_file_perms;
+  allow logd socket_device:dir { search write add_name remove_name };
+  allow logd socket_device:sock_file { create setattr unlink };
+
+  # Lisa drives recovery ADB/sideload/fastboot through a tiny configfs helper.
+  # Let recovery perform the gadget handoff directly instead of relying on
+  # permissive denials during each USB rebind.
+  allow recovery self:process execmem;
+  allow recovery configfs:dir { search write add_name remove_name };
+  allow recovery configfs:file { create getattr open read write setattr unlink };
+  allow recovery configfs:lnk_file { create getattr read unlink };
+  allow recovery sysfs_udc:dir search;
+  allow recovery sysfs_udc:file rw_file_perms;
+  allow recovery vendor_sysfs_usb_controller:dir search;
+  allow recovery vendor_sysfs_usb_controller:file rw_file_perms;
+  allow recovery vendor_sysfs_usb_device:dir search;
+  allow recovery vendor_sysfs_usb_device:file rw_file_perms;
+
+  # Recovery adbd file-sync stays in the adbd domain, while interactive adb shell
+  # commands run in the shell domain. Let both write /tmp and
+  # decrypted internal storage so tests do not require unstable root adbd.
+  allow adbd tmpfs:dir create_dir_perms;
+  allow adbd tmpfs:file create_file_perms;
+  allow adbd tmpfs:fifo_file rw_file_perms;
+  allow adbd appdomain_tmpfs:file create_file_perms;
+  allow adbd media_rw_data_file:dir create_dir_perms;
+  allow adbd media_rw_data_file:file create_file_perms;
+  allow shell tmpfs:dir create_dir_perms;
+  allow shell tmpfs:file create_file_perms;
+  allow shell tmpfs:fifo_file rw_file_perms;
+  allow shell appdomain_tmpfs:file create_file_perms;
+  allow shell media_rw_data_file:dir create_dir_perms;
+  allow shell media_rw_data_file:file create_file_perms;
+')

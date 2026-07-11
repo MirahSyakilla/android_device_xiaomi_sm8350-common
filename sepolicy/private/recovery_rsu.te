@@ -1,0 +1,20 @@
+type rsu_exec, exec_type, file_type;
+
+recovery_only(`
+  # On signed user recovery adbd intentionally remains in the shell domain.
+  # /system/bin/rsu first moves into the existing recovery domain, then performs
+  # the uid/gid switch there before execing the requested command.
+  allow shell self:process setcurrent;
+  allow shell recovery:process dyntransition;
+
+  # Keep the file transition valid if the helper is ever pre-labeled, but the
+  # user build path does not rely on relabeling ramdisk files into exec_type.
+  domain_auto_trans(shell, rsu_exec, recovery)
+  allow recovery self:capability { setgid setuid };
+  allow recovery adbd:fd use;
+  allow recovery adbd:unix_stream_socket rw_socket_perms;
+  allow recovery shell:fd use;
+  allow recovery shell:unix_stream_socket rw_socket_perms;
+  allow recovery shell:fifo_file rw_file_perms;
+  allow recovery devpts:chr_file rw_file_perms;
+')

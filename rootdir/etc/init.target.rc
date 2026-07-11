@@ -35,6 +35,8 @@ import /vendor/etc/init/hw/init.batterysecret.rc
 on early-init
     exec u:r:vendor_modprobe:s0 -- /vendor/bin/vendor_modprobe.sh
     wait /sys/devices/soc0/soc_id
+    wait /sys/bus/msm_subsys/devices/subsys3/restart_level 5
+    write /sys/bus/msm_subsys/devices/subsys3/restart_level "related"
 
 on init
     # Scheduler uclamp
@@ -62,7 +64,9 @@ on init
     write /dev/cpuctl/top-app/cpu.rt_runtime_us 950000
     write /dev/cpuctl/rt/cpu.rt_runtime_us 950000
 
-    # Start audio adsp rpc daemon at early init stage
+    # Keep ADSP failures isolated; userspace sensor/audio bring-up can recover
+    # through SSR, while SYSTEM here reboots the whole device.
+    write /sys/bus/msm_subsys/devices/subsys3/restart_level "related"
     start vendor.audioadsprpcd_audiopd
 
     wait /dev/block/platform/soc/${ro.boot.bootdevice}
@@ -116,6 +120,12 @@ on post-fs-data
     mkdir /mnt/vendor/persist/goodix 0770 system system
     mkdir /data/vendor/fpdump 0770 system system
 
+    # Lisa's sensor PD has shown early registry asserts when it starts before
+    # persist/data setup. Start it only after the sensor paths are ready.
+    start vendor-sensor-sh
+    start vendor.sensors
+    start vendor.sensors.qti
+
 on early-boot
     # Dolby
     mkdir /data/vendor/dolby 0770 media media
@@ -124,7 +134,7 @@ on early-boot
     # Enable WLAN cold boot calibration
     write /sys/devices/platform/soc/b0000000.qcom,cnss-qca6490/fs_ready 1
 
-    start vendor.sensors
+    write /sys/bus/msm_subsys/devices/subsys3/restart_level "related"
 
 on boot
     chown system system /sys/class/thermal/thermal_message/sconfig
@@ -145,11 +155,15 @@ on boot
     chown system /sys/devices/system/cpu/hyp_core_ctl/hcc_min_freq
 
     chown system system /dev/cpuset/cgroup.procs
+    chown system system /dev/cpuset/camera-background/cgroup.procs
+    chown system system /dev/cpuset/camera-background/background/cgroup.procs
     chown system system /dev/cpuset/foreground/cgroup.procs
     chown system system /dev/cpuset/background/cgroup.procs
     chown system system /dev/cpuset/system-background/cgroup.procs
     chown system system /dev/cpuset/top-app/cgroup.procs
 
+    chmod 0666 /dev/cpuset/camera-background/cgroup.procs
+    chmod 0666 /dev/cpuset/camera-background/background/cgroup.procs
     chmod 0666 /dev/cpuset/foreground/cgroup.procs
     chmod 0666 /dev/cpuset/background/cgroup.procs
     chmod 0666 /dev/cpuset/system-background/cgroup.procs

@@ -1,2 +1,5 @@
 # SettingsLib
 system_public_prop(settingslib_prop)
+
+# OrangeFox/TWRP recovery-only status and crypto hint properties.
+system_public_prop(recovery_orangefox_prop)

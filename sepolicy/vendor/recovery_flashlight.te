@@ -1,0 +1,6 @@
+recovery_only(`
+  # The QTI flash driver requires both channel-0 current and its switch to be
+  # written. These three Lisa sysfs files are narrowly labeled sysfs_torch by
+  # genfs_contexts; keep the access confined to the recovery UI domain.
+  allow recovery sysfs_torch:file rw_file_perms;
+')

@@ -101,6 +101,14 @@ function configure_read_ahead_kb_values() {
 	done
 }
 
+write_if_exists() {
+	local path="$1"
+	shift
+
+	[ -e "$path" ] || return 0
+	printf '%s\n' "$*" > "$path"
+}
+
 function configure_memory_parameters() {
 	# Set Memory parameters.
 	#
@@ -147,18 +155,18 @@ ddr_type4="07"
 ddr_type5="08"
 
 # Core control parameters for gold
-echo 2 > /sys/devices/system/cpu/cpu4/core_ctl/min_cpus
-echo 60 > /sys/devices/system/cpu/cpu4/core_ctl/busy_up_thres
-echo 30 > /sys/devices/system/cpu/cpu4/core_ctl/busy_down_thres
-echo 100 > /sys/devices/system/cpu/cpu4/core_ctl/offline_delay_ms
-echo 3 > /sys/devices/system/cpu/cpu4/core_ctl/task_thres
+write_if_exists /sys/devices/system/cpu/cpu4/core_ctl/min_cpus 2
+write_if_exists /sys/devices/system/cpu/cpu4/core_ctl/busy_up_thres 60
+write_if_exists /sys/devices/system/cpu/cpu4/core_ctl/busy_down_thres 30
+write_if_exists /sys/devices/system/cpu/cpu4/core_ctl/offline_delay_ms 100
+write_if_exists /sys/devices/system/cpu/cpu4/core_ctl/task_thres 3
 
 # Core control parameters for gold+
-echo 0 > /sys/devices/system/cpu/cpu7/core_ctl/min_cpus
-echo 60 > /sys/devices/system/cpu/cpu7/core_ctl/busy_up_thres
-echo 30 > /sys/devices/system/cpu/cpu7/core_ctl/busy_down_thres
-echo 100 > /sys/devices/system/cpu/cpu7/core_ctl/offline_delay_ms
-echo 1 > /sys/devices/system/cpu/cpu7/core_ctl/task_thres
+write_if_exists /sys/devices/system/cpu/cpu7/core_ctl/min_cpus 0
+write_if_exists /sys/devices/system/cpu/cpu7/core_ctl/busy_up_thres 60
+write_if_exists /sys/devices/system/cpu/cpu7/core_ctl/busy_down_thres 30
+write_if_exists /sys/devices/system/cpu/cpu7/core_ctl/offline_delay_ms 100
+write_if_exists /sys/devices/system/cpu/cpu7/core_ctl/task_thres 1
 
 # Controls how many more tasks should be eligible to run on gold CPUs
 # w.r.t number of gold CPUs available to trigger assist (max number of
@@ -168,20 +176,20 @@ echo 1 > /sys/devices/system/cpu/cpu7/core_ctl/task_thres
 # Setting to 1 by default which means there should be at least
 # 4 tasks eligible to run on gold cluster (tasks running on gold cores
 # plus misfit tasks on silver cores) to trigger assitance from gold+.
-echo 1 > /sys/devices/system/cpu/cpu7/core_ctl/nr_prev_assist_thresh
+write_if_exists /sys/devices/system/cpu/cpu7/core_ctl/nr_prev_assist_thresh 1
 
 # Disable Core control on silver
-echo 0 > /sys/devices/system/cpu/cpu0/core_ctl/enable
+write_if_exists /sys/devices/system/cpu/cpu0/core_ctl/enable 0
 
 # Setting b.L scheduler parameters
-echo 71 95 > /proc/sys/kernel/sched_upmigrate
-echo 65 85 > /proc/sys/kernel/sched_downmigrate
-echo 100 > /proc/sys/kernel/sched_group_upmigrate
-echo 85 > /proc/sys/kernel/sched_group_downmigrate
-echo 1 > /proc/sys/kernel/sched_walt_rotate_big_tasks
+write_if_exists /proc/sys/kernel/sched_upmigrate 71 95
+write_if_exists /proc/sys/kernel/sched_downmigrate 65 85
+write_if_exists /proc/sys/kernel/sched_group_upmigrate 100
+write_if_exists /proc/sys/kernel/sched_group_downmigrate 85
+write_if_exists /proc/sys/kernel/sched_walt_rotate_big_tasks 1
 
 
-echo 0 > /proc/sys/kernel/sched_coloc_busy_hysteresis_enable_cpus
+write_if_exists /proc/sys/kernel/sched_coloc_busy_hysteresis_enable_cpus 0
 
 # cpuset parameters
 echo 0-1 > /dev/cpuset/background/cpus
@@ -191,68 +199,57 @@ echo 0-6 > /dev/cpuset/foreground/cpus
 
 # configure governor settings for silver cluster
 echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
-echo 0 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/down_rate_limit_us
-echo 0 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/up_rate_limit_us
-echo 1171200 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/hispeed_freq
+# Keep the kernel-tuned schedutil rate-limit defaults instead of forcing 0.
+write_if_exists /sys/devices/system/cpu/cpufreq/policy0/schedutil/hispeed_freq 1171200
 echo 691200 > /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq
-echo 1 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/pl
+write_if_exists /sys/devices/system/cpu/cpufreq/policy0/schedutil/pl 1
 
 # configure input boost settings
 if [ $rev == "1.0" ]; then
-	echo "0:1382800" > /sys/devices/system/cpu/cpu_boost/input_boost_freq
+	write_if_exists /sys/devices/system/cpu/cpu_boost/input_boost_freq "0:1382800"
 else
-	echo "0:1305600" > /sys/devices/system/cpu/cpu_boost/input_boost_freq
+	write_if_exists /sys/devices/system/cpu/cpu_boost/input_boost_freq "0:1305600"
 fi
-echo 200 > /sys/devices/system/cpu/cpu_boost/input_boost_ms
+write_if_exists /sys/devices/system/cpu/cpu_boost/input_boost_ms 200
 
 # configure governor settings for gold cluster
 echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy4/scaling_governor
-echo 0 > /sys/devices/system/cpu/cpufreq/policy4/schedutil/down_rate_limit_us
-echo 0 > /sys/devices/system/cpu/cpufreq/policy4/schedutil/up_rate_limit_us
-echo 1209000 > /sys/devices/system/cpu/cpufreq/policy4/schedutil/hispeed_freq
+write_if_exists /sys/devices/system/cpu/cpufreq/policy4/schedutil/hispeed_freq 1209000
 echo 691200 > /sys/devices/system/cpu/cpufreq/policy4/scaling_min_freq
-echo 85 > /sys/devices/system/cpu/cpufreq/policy4/schedutil/hispeed_load
-echo -6 > /sys/devices/system/cpu/cpu4/sched_load_boost
-echo -6 > /sys/devices/system/cpu/cpu5/sched_load_boost
-echo -6 > /sys/devices/system/cpu/cpu6/sched_load_boost
-echo 0 > /sys/devices/system/cpu/cpufreq/policy4/schedutil/rtg_boost_freq
-echo 1 > /sys/devices/system/cpu/cpufreq/policy4/schedutil/pl
+write_if_exists /sys/devices/system/cpu/cpufreq/policy4/schedutil/hispeed_load 85
+write_if_exists /sys/devices/system/cpu/cpu4/sched_load_boost -6
+write_if_exists /sys/devices/system/cpu/cpu5/sched_load_boost -6
+write_if_exists /sys/devices/system/cpu/cpu6/sched_load_boost -6
+write_if_exists /sys/devices/system/cpu/cpufreq/policy4/schedutil/rtg_boost_freq 0
+write_if_exists /sys/devices/system/cpu/cpufreq/policy4/schedutil/pl 1
 
 # configure governor settings for gold+ cluster
 echo "schedutil" > /sys/devices/system/cpu/cpufreq/policy7/scaling_governor
-echo 0 > /sys/devices/system/cpu/cpufreq/policy7/schedutil/down_rate_limit_us
-echo 0 > /sys/devices/system/cpu/cpufreq/policy7/schedutil/up_rate_limit_us
-echo 1267000 > /sys/devices/system/cpu/cpufreq/policy7/schedutil/hispeed_freq
+write_if_exists /sys/devices/system/cpu/cpufreq/policy7/schedutil/hispeed_freq 1267000
 echo 806400 > /sys/devices/system/cpu/cpufreq/policy7/scaling_min_freq
-echo 85 > /sys/devices/system/cpu/cpufreq/policy7/schedutil/hispeed_load
-echo -6 > /sys/devices/system/cpu/cpu7/sched_load_boost
-echo 0 > /sys/devices/system/cpu/cpufreq/policy7/schedutil/rtg_boost_freq
-echo 1 > /sys/devices/system/cpu/cpufreq/policy7/schedutil/pl
+write_if_exists /sys/devices/system/cpu/cpufreq/policy7/schedutil/hispeed_load 85
+write_if_exists /sys/devices/system/cpu/cpu7/sched_load_boost -6
+write_if_exists /sys/devices/system/cpu/cpufreq/policy7/schedutil/rtg_boost_freq 0
+write_if_exists /sys/devices/system/cpu/cpufreq/policy7/schedutil/pl 1
 
 # colocation V3 settings
-echo 691200 > /sys/devices/system/cpu/cpufreq/policy0/schedutil/rtg_boost_freq
-echo 51 > /proc/sys/kernel/sched_min_task_util_for_boost
-echo 35 > /proc/sys/kernel/sched_min_task_util_for_colocation
-echo 20000000 > /proc/sys/kernel/sched_task_unfilter_period
+write_if_exists /sys/devices/system/cpu/cpufreq/policy0/schedutil/rtg_boost_freq 691200
+write_if_exists /proc/sys/kernel/sched_min_task_util_for_boost 51
+write_if_exists /proc/sys/kernel/sched_min_task_util_for_colocation 35
+write_if_exists /proc/sys/kernel/sched_task_unfilter_period 20000000
 
 # Enable conservative pl
-echo 1 > /proc/sys/kernel/sched_conservative_pl
+write_if_exists /proc/sys/kernel/sched_conservative_pl 1
 
 # configure bus-dcvs
+# Keep the newer kernel bw_hwmon defaults and only override device-specific
+# bandwidth zones and caps here.
 for device in /sys/devices/platform/soc
 do
 	for cpubw in $device/*cpu-cpu-llcc-bw/devfreq/*cpu-cpu-llcc-bw
 	do
 		cat $cpubw/available_frequencies | cut -d " " -f 1 > $cpubw/min_freq
 		echo "2288 4577 7110 9155 12298 14236 15258" > $cpubw/bw_hwmon/mbps_zones
-		echo 4 > $cpubw/bw_hwmon/sample_ms
-		echo 68 > $cpubw/bw_hwmon/io_percent
-		echo 20 > $cpubw/bw_hwmon/hist_memory
-		echo 0 > $cpubw/bw_hwmon/hyst_length
-		echo 80 > $cpubw/bw_hwmon/down_thres
-		echo 0 > $cpubw/bw_hwmon/guard_band_mbps
-		echo 250 > $cpubw/bw_hwmon/up_scale
-		echo 1600 > $cpubw/bw_hwmon/idle_mbps
 		echo 40 > $cpubw/polling_interval
 	done
 
@@ -264,28 +261,12 @@ do
 		elif [ ${ddr_type:4:2} == $ddr_type5 ]; then
 			echo "1144 1720 2086 2929 3879 5931 6515 7980 12191" > $llccbw/bw_hwmon/mbps_zones
 		fi
-		echo 4 > $llccbw/bw_hwmon/sample_ms
-		echo 68 > $llccbw/bw_hwmon/io_percent
-		echo 20 > $llccbw/bw_hwmon/hist_memory
-		echo 0 > $llccbw/bw_hwmon/hyst_length
-		echo 80 > $llccbw/bw_hwmon/down_thres
-		echo 0 > $llccbw/bw_hwmon/guard_band_mbps
-		echo 250 > $llccbw/bw_hwmon/up_scale
-		echo 1600 > $llccbw/bw_hwmon/idle_mbps
 		echo 48 > $llccbw/polling_interval
 	done
 
 	for l3bw in $device/*snoop-l3-bw/devfreq/*snoop-l3-bw
 	do
 		cat $l3bw/available_frequencies | cut -d " " -f 1 > $l3bw/min_freq
-		echo 4 > $l3bw/bw_hwmon/sample_ms
-		echo 10 > $l3bw/bw_hwmon/io_percent
-		echo 20 > $l3bw/bw_hwmon/hist_memory
-		echo 10 > $l3bw/bw_hwmon/hyst_length
-		echo 0 > $l3bw/bw_hwmon/down_thres
-		echo 0 > $l3bw/bw_hwmon/guard_band_mbps
-		echo 0 > $l3bw/bw_hwmon/up_scale
-		echo 1600 > $l3bw/bw_hwmon/idle_mbps
 		echo 9155 > $l3bw/max_freq
 		echo 40 > $l3bw/polling_interval
 	done

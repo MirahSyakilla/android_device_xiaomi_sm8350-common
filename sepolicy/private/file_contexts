@@ -1,2 +1,5 @@
 # Executables
 /system/bin/chargeonlymode                    u:object_r:charger_exec:s0
+/system/bin/hw/android\.hardware\.boot-service\.qti\.recovery  u:object_r:hal_bootctl_default_exec:s0
+/system/bin/rsu                               u:object_r:rsu_exec:s0
+/tmp/misc/keystore(/.*)?                      u:object_r:keystore_data_file:s0

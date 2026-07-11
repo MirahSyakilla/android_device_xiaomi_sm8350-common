@@ -1,2 +1,20 @@
 # SettingsLib
 settingsdebug.instant.packages u:object_r:settingslib_prop:s0
+
+# SKU market name is set from odm build props by vendor init.
+ro.product.odm.marketname u:object_r:exported_default_prop:s0 exact string
+
+# Recovery-only OrangeFox/TWRP runtime state. These are set from the recovery
+# process on signed user builds, where permissive userdebug fallbacks are gone.
+fbe.contents u:object_r:recovery_orangefox_prop:s0 exact string
+fbe.filenames u:object_r:recovery_orangefox_prop:s0 exact string
+fstab.additional u:object_r:recovery_orangefox_prop:s0 exact int
+keymaster_ver u:object_r:recovery_orangefox_prop:s0 exact string
+metadata.contents u:object_r:recovery_orangefox_prop:s0 exact string
+metadata.filenames u:object_r:recovery_orangefox_prop:s0 exact string
+orangefox. u:object_r:recovery_orangefox_prop:s0
+ro.orangefox. u:object_r:recovery_orangefox_prop:s0
+ro.twrp. u:object_r:recovery_orangefox_prop:s0
+tw_boot_header_version u:object_r:recovery_orangefox_prop:s0 exact int
+tw_is_vendor_boot u:object_r:recovery_orangefox_prop:s0 exact bool
+twrp. u:object_r:recovery_orangefox_prop:s0

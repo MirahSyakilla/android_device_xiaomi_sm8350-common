@@ -25,6 +25,12 @@ value:2908
 [AID_VENDOR_QTR]
 value:2909
 
+[system/bin/rsu]
+mode: 6755
+user: AID_ROOT
+group: AID_ROOT
+caps: SETUID SETGID
+
 [vendor/bin/hw/android.hardware.bluetooth@1.0-service-qti]
 mode: 0755
 user: AID_BLUETOOTH

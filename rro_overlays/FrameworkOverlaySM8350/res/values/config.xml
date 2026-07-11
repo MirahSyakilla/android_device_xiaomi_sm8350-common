@@ -87,6 +87,10 @@
     <!-- Doze: should the TYPE_PICK_UP_GESTURE sensor be used as a pulse signal. -->
     <bool name="config_dozePulsePickup">true</bool>
 
+    <!-- Enable double-tap to check phone by default. -->
+    <bool name="config_dozeDoubleTapGestureEnabled">true</bool>
+    <string name="config_dozeDoubleTapSensorType" translatable="false">xiaomi.sensor.aod</string>
+
     <!-- Control whether the always on display mode is available. This should only be enabled on
          devices where the display has been tuned to be power efficient in DOZE and/or DOZE_SUSPEND
          states. -->

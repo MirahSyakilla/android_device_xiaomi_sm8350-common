@@ -173,7 +173,6 @@ persist.vendor.dpmhalservice.enable=1
 ro.frp.pst=/dev/block/bootdevice/by-name/frp
 
 # Enable DeviceAsWebcam support
-ro.usb.uvc.disable_video_encode_flag=true
 ro.usb.uvc.enabled=true
 
 # FUSE passthrough
@@ -238,6 +237,16 @@ debug.stagefright.c2inputsurface=-1
 media.stagefright.thumbnail.prefer_hw_codecs=true
 ro.config.vc_call_vol_steps=11
 
+# Memory
+ro.lmk.kill_heaviest_task=true
+ro.lmk.kill_timeout_ms=100
+ro.lmk.use_psi=true
+ro.lmk.psi_partial_stall_ms=70
+ro.lmk.psi_complete_stall_ms=700
+ro.lmk.swap_free_low_percentage=10
+ro.lmk.thrashing_limit=100
+ro.lmk.thrashing_limit_decay=10
+
 # NFC
 ro.vendor.nfc.repair=1
 ro.vendor.se.type=eSE,HCE,UICC
@@ -286,7 +295,10 @@ ro.incremental.enable=yes
 vendor.sys.thermal.data.path=/data/vendor/thermal/
 
 # USB
-sys.usb.mtp.batchcancel=1
+# The MTP FunctionFS batch-cancel path can tear down the shared MTP+ADB gadget
+# under sustained ADB file-sync traffic, which makes large `adb push` fail with
+# EOF while both MTP and adbd report FunctionFS endpoint shutdowns.
+sys.usb.mtp.batchcancel=0
 vendor.usb.controller=a600000.dwc3
 vendor.usb.diag.func.name=ffs
 vendor.usb.dpl.inst.name=dpl

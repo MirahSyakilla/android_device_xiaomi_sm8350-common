@@ -1,2 +1,8 @@
 # Aware
 vendor_restricted_prop(vendor_aware_available_prop);
+
+# Radio compatibility props exported by qcrilNrd.
+vendor_restricted_prop(vendor_oem_imei_prop);
+
+# Sensors
+vendor_restricted_prop(vendor_citsensor_prop);

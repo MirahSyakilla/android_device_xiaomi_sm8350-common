@@ -1,7 +1,16 @@
 # Aware
 ro.vendor.aware_available          u:object_r:vendor_aware_available_prop:s0
 
+# Radio
+ro.vendor.oem.imei                 u:object_r:vendor_oem_imei_prop:s0 exact string
+ro.vendor.oem.imei1                u:object_r:vendor_oem_imei_prop:s0 exact string
+ro.vendor.oem.imei2                u:object_r:vendor_oem_imei_prop:s0 exact string
+ro.vendor.oem.psno                 u:object_r:vendor_oem_imei_prop:s0 exact string
+ro.vendor.oem.sno                  u:object_r:vendor_oem_imei_prop:s0 exact string
+
 # Camera
+persist.camera.                    u:object_r:vendor_camera_sensor_prop:s0
+vendor.camera.                     u:object_r:vendor_camera_sensor_prop:s0
 vendor.camera.sensor.               u:object_r:vendor_camera_sensor_prop:s0
 ro.boot.camera.config               u:object_r:vendor_camera_sensor_prop:s0
 
@@ -15,3 +24,9 @@ ro.hardware.fp.udfps                u:object_r:vendor_fp_prop:s0
 persist.vendor.sys.pay.             u:object_r:vendor_mlipay_prop:s0
 persist.vendor.sys.provision.status u:object_r:vendor_mlipay_prop:s0
 
+# IR
+vendor.ir.carrier_freqs             u:object_r:vendor_ir_prop:s0
+
+# Sensors
+persist.vendor.debug.ssccalapi      u:object_r:vendor_citsensor_prop:s0 exact string
+persist.vendor.stk3a6x.exist        u:object_r:vendor_citsensor_prop:s0 exact string

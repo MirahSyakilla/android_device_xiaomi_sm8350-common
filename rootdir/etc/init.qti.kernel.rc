@@ -65,6 +65,10 @@ on boot
     write /sys/block/sde/queue/iosched/slice_idle 0
     write /sys/block/sdf/queue/iosched/slice_idle 0
 
+    # Keep msm_performance's compat capacity view aligned with the scheduler's
+    # thermal-pressure-aware effective capacity.
+    write /sys/module/msm_performance/parameters/compat_use_thermal_pressure 1
+
 service kernel-post-boot /vendor/bin/sh /vendor/bin/init.kernel.post_boot.sh
     class core
     user root
